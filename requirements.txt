@@ -7,3 +7,4 @@ scikit-learn==1.9.1
 scipy==1.18.1
 seaborn==0.13.2
 streamlit==1.66.0
+mlxtend==0.25.0
