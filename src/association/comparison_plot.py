@@ -7,7 +7,7 @@ Se ejecuta desde la raíz del proyecto con:
 import matplotlib.pyplot as plt
 import polars as pl
 
-from config.rutas import RUTA_COMPARACION_ALGORITMOS, RUTA_GRAPHS
+from config.rutas import RUTA_COMPARACION_ALGORITMOS, RUTA_GRAPHS, RUTA_PROYECTO
 from src.eda.distribuciones import COLOR_DATOS, COLOR_NORMAL, COLOR_TEXTO
 
 
@@ -55,12 +55,12 @@ class ComparisonPlot:
                     ylabel="Número de reglas", xscale="log")
         axes[2].legend()
 
-        fig.suptitle("Apriori vs FP-Growth: ambos encuentran los mismos itemsets",
+        fig.suptitle("Apriori contra FP-Growth según el soporte mínimo",
                      color=COLOR_TEXTO, x=0.01, ha="left")
         fig.tight_layout()
         path = RUTA_GRAPHS / self.OUTPUT_FILE
         fig.savefig(path, dpi=150)
-        print(f"Gráfica guardada en {path}")
+        print(f"Gráfica guardada en {path.relative_to(RUTA_PROYECTO)}")
 
 
 if __name__ == "__main__":

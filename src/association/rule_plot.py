@@ -7,7 +7,7 @@ Se ejecuta desde la raíz del proyecto con:
 import matplotlib.pyplot as plt
 import polars as pl
 
-from config.rutas import RUTA_GRAPHS, RUTA_REGLAS
+from config.rutas import RUTA_GRAPHS, RUTA_PROYECTO, RUTA_REGLAS
 from src.eda.distribuciones import COLOR_TEXTO
 
 
@@ -50,7 +50,7 @@ class RulePlot:
         fig.tight_layout()
         path = RUTA_GRAPHS / self.OUTPUT_FILE
         fig.savefig(path, dpi=150)
-        print(f"Gráfica guardada en {path}")
+        print(f"Gráfica guardada en {path.relative_to(RUTA_PROYECTO)}")
 
 
 if __name__ == "__main__":

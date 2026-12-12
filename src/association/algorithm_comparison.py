@@ -5,12 +5,13 @@ Se ejecuta desde la raíz del proyecto con:
     python -m src.association.algorithm_comparison
 """
 import time
+from typing import Callable
 
 import pandas as pd
 import polars as pl
 from mlxtend.frequent_patterns import apriori, association_rules, fpgrowth
 
-from config.rutas import RUTA_COMPARACION_ALGORITMOS
+from config.rutas import RUTA_COMPARACION_ALGORITMOS, RUTA_PROYECTO
 from src.association.rule_miner import RuleMiner
 from src.association.transaction_dataset import TransactionDataset
 
@@ -26,11 +27,13 @@ class AlgorithmComparison:
 
     def __init__(self, binary: pd.DataFrame) -> None:
         """
+        Guarda las transacciones sobre las que se ejecutan los algoritmos.
+
         :param binary: Transacciones en representación binaria, una columna por ítem.
         """
         self.binary = binary
 
-    def run_algorithm(self, algorithm, min_support: float) -> tuple[pd.DataFrame, float]:
+    def run_algorithm(self, algorithm: Callable, min_support: float) -> tuple[pd.DataFrame, float]:
         """
         Ejecuta un algoritmo varias veces con el mismo soporte mínimo.
 
@@ -52,7 +55,6 @@ class AlgorithmComparison:
         :param itemsets: Itemsets frecuentes con su soporte.
         :return: El total de reglas y cuántas de ellas tienen lift menor o igual que 1.
         """
-        # Una regla necesita al menos un itemset de dos ítems.
         if len(itemsets) == 0 or itemsets["itemsets"].map(len).max() < 2:
             return 0, 0
         rules = association_rules(itemsets, num_itemsets=len(self.binary),
@@ -75,7 +77,6 @@ class AlgorithmComparison:
                 "itemsets_apriori": len(apriori_itemsets),
                 "itemsets_fpgrowth": len(fpgrowth_itemsets),
                 "coinciden": set(apriori_itemsets["itemsets"]) == set(fpgrowth_itemsets["itemsets"]),
-                # Con un soporte muy alto puede no haber ningún itemset frecuente.
                 "max_len": int(apriori_itemsets["itemsets"].map(len).max()) if len(apriori_itemsets) else 0,
                 "tiempo_apriori": apriori_time,
                 "tiempo_fpgrowth": fpgrowth_time,
@@ -89,4 +90,4 @@ if __name__ == "__main__":
     comparison = AlgorithmComparison(TransactionDataset().one_hot()).compare()
     print(comparison)
     comparison.write_csv(RUTA_COMPARACION_ALGORITMOS)
-    print(f"Tabla guardada en {RUTA_COMPARACION_ALGORITMOS}")
+    print(f"Tabla guardada en {RUTA_COMPARACION_ALGORITMOS.relative_to(RUTA_PROYECTO)}")

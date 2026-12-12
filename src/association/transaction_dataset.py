@@ -18,7 +18,7 @@ class TransactionDataset:
         Lee el archivo de transacciones y revisa sus columnas y valores.
 
         :raises FileNotFoundError: Si no existe el archivo de transacciones.
-        :raises ValueError: Si faltan columnas o hay días desconocidos.
+        :raises ValueError: Si faltan columnas o hay días o franjas desconocidos.
         """
         if not RUTA_INPUT_REGLAS.exists():
             raise FileNotFoundError(
@@ -32,6 +32,10 @@ class TransactionDataset:
         unknown_days = set(self.table["dia_semana"]) - set(TransactionBuilder.WEEKDAY_NAMES.values())
         if unknown_days:
             raise ValueError(f"La columna dia_semana tiene valores desconocidos: {unknown_days}.")
+        time_names = {name for _, _, name in TransactionBuilder.TIME_OF_DAY_RANGES}
+        unknown_times = set(self.table["tiempo_dia"]) - time_names
+        if unknown_times:
+            raise ValueError(f"La columna tiempo_dia tiene valores desconocidos: {unknown_times}.")
 
     def one_hot(self) -> pd.DataFrame:
         """
@@ -41,7 +45,6 @@ class TransactionDataset:
         """
         transactions = []
         for rooms, day, time_of_day in self.table.select(self.ITEM_COLUMNS).iter_rows():
-            # Las horas sin habitaciones activas se leen como nulas.
             rooms_list = rooms.split(",") if rooms else []
             transactions.append(rooms_list + [day, time_of_day])
         encoder = TransactionEncoder()

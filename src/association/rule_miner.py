@@ -8,18 +8,19 @@ import pandas as pd
 import polars as pl
 from mlxtend.frequent_patterns import apriori, association_rules
 
-from config.rutas import RUTA_REGLAS
+from config.rutas import RUTA_PROYECTO, RUTA_REGLAS
+from src.association.transaction_builder import TransactionBuilder
 from src.association.transaction_dataset import TransactionDataset
 
 
 class RuleMiner:
-    """Genera las reglas a partir de los itemsets frecuentes y conserva las que tienen asociación positiva."""
+    """Genera las reglas de los itemsets frecuentes y conserva las de asociación positiva."""
 
     # Soporte mínimo de los itemsets frecuentes.
     MIN_SUPPORT = 0.01
 
-    # Confianza mínima de una regla.
-    # Es la más alta que todavía deja reglas hacia las tres habitaciones; con valores mayores solo quedan reglas hacia Climatización.
+    # Confianza mínima: la regla debe cumplirse en al menos una de cada cinco horas con su antecedente.
+    # Es un piso bajo a propósito; la fuerza de la asociación la decide el lift.
     MIN_CONFIDENCE = 0.2
 
     # Confianzas mínimas candidatas para elegir el umbral.
@@ -30,6 +31,8 @@ class RuleMiner:
 
     def __init__(self, binary: pd.DataFrame) -> None:
         """
+        Guarda las transacciones de las que salen las reglas.
+
         :param binary: Transacciones en representación binaria, una columna por ítem.
         """
         self.binary = binary
@@ -69,7 +72,7 @@ class RuleMiner:
 
     def consequent_table(self, rules: pl.DataFrame) -> pl.DataFrame:
         """
-        Resume las reglas con lift mayor que 1 según su consecuente.
+        Resume las reglas con lift mayor que 1 según su consecuente, antes de filtrar por confianza.
 
         :param rules: Todas las reglas, como las devuelve all_rules.
         :return: Una fila por consecuente con el número de reglas, la confianza máxima y el lift máximo.
@@ -89,16 +92,18 @@ class RuleMiner:
 
     def strong_rules(self, rules: pl.DataFrame) -> pl.DataFrame:
         """
-        Conserva las reglas con confianza mínima y lift mayor que 1, ordenadas por lift y luego por confianza.
+        Conserva las reglas con al menos una habitación, confianza mínima y lift mayor que 1.
+        Las ordena por lift y luego por confianza.
 
         :param rules: Todas las reglas, como las devuelve all_rules.
-        :return: Las reglas que pasan ambos filtros.
+        :return: Las reglas que pasan los tres filtros.
         """
+        rooms = "|".join(TransactionBuilder.ROOM_ITEMS.values())
         strong = (
             rules
+            .filter(pl.col("antecedente").str.contains(rooms) | pl.col("consecuente").str.contains(rooms))
             .filter(pl.col("confianza") >= self.MIN_CONFIDENCE)
             .filter(pl.col("lift") > self.MIN_LIFT)
-            # A igual lift, va primero la regla con mayor confianza.
             .sort(["lift", "confianza"], descending=True)
         )
         return strong
@@ -117,4 +122,4 @@ if __name__ == "__main__":
     strong = miner.strong_rules(rules)
     print(strong.head(15))
     strong.write_csv(RUTA_REGLAS)
-    print(f"Se guardaron {strong.height} reglas en {RUTA_REGLAS}")
+    print(f"Se guardaron {strong.height} reglas en {RUTA_REGLAS.relative_to(RUTA_PROYECTO)}")
