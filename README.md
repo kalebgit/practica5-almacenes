@@ -307,3 +307,11 @@ y `graphs/muestreo_comparacion.png`.]
 las 6 variables normalizadas, las banderas `interpolado` y `medicion_faltante`, la
 columna `conjunto` y los componentes PC1 a PC4. Los apagones conservan sus filas
 con valores vacíos: para entrenar un modelo, filtrar `medicion_faltante == false`.
+
+---
+
+# Práctica 6: Reglas de asociación
+
+Busco qué habitaciones del hogar se usan juntas y en qué días y franjas del día, con Apriori, FP-Growth, soporte, confianza y lift.
+
+Véase el notebook [`notebooks/practica6.ipynb`](notebooks/practica6.ipynb): cómo ejecutar la práctica, el flujo de scripts y el resultado de cada paso.
