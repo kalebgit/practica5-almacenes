@@ -8,9 +8,10 @@ import time
 
 import pandas as pd
 import polars as pl
-from mlxtend.frequent_patterns import apriori, fpgrowth
+from mlxtend.frequent_patterns import apriori, association_rules, fpgrowth
 
 from config.rutas import RUTA_COMPARACION_ALGORITMOS
+from src.association.rule_miner import RuleMiner
 from src.association.transaction_dataset import TransactionDataset
 
 
@@ -44,16 +45,31 @@ class AlgorithmComparison:
             times.append(time.perf_counter() - start)
         return itemsets, sorted(times)[self.REPETITIONS // 2]
 
+    def count_rules(self, itemsets: pd.DataFrame) -> tuple[int, int]:
+        """
+        Cuenta las reglas que cumplen la confianza mínima de RuleMiner.
+
+        :param itemsets: Itemsets frecuentes con su soporte.
+        :return: El total de reglas y cuántas de ellas tienen lift menor o igual que 1.
+        """
+        # Una regla necesita al menos un itemset de dos ítems.
+        if len(itemsets) == 0 or itemsets["itemsets"].map(len).max() < 2:
+            return 0, 0
+        rules = association_rules(itemsets, num_itemsets=len(self.binary),
+                                  metric="confidence", min_threshold=RuleMiner.MIN_CONFIDENCE)
+        return len(rules), int((rules["lift"] <= RuleMiner.MIN_LIFT).sum())
+
     def compare(self) -> pl.DataFrame:
         """
         Ejecuta ambos algoritmos con cada soporte mínimo y arma la tabla comparativa.
 
-        :return: Una fila por soporte mínimo con el número de itemsets, si coinciden y los tiempos.
+        :return: Una fila por soporte mínimo con itemsets, si coinciden, tiempos y número de reglas.
         """
         rows = []
         for min_support in self.MIN_SUPPORTS:
             apriori_itemsets, apriori_time = self.run_algorithm(apriori, min_support)
             fpgrowth_itemsets, fpgrowth_time = self.run_algorithm(fpgrowth, min_support)
+            rules, rules_without_association = self.count_rules(apriori_itemsets)
             rows.append({
                 "soporte_minimo": min_support,
                 "itemsets_apriori": len(apriori_itemsets),
@@ -63,6 +79,8 @@ class AlgorithmComparison:
                 "max_len": int(apriori_itemsets["itemsets"].map(len).max()) if len(apriori_itemsets) else 0,
                 "tiempo_apriori": apriori_time,
                 "tiempo_fpgrowth": fpgrowth_time,
+                "reglas": rules,
+                "reglas_lift_menor_igual_1": rules_without_association,
             })
         return pl.DataFrame(rows)
 

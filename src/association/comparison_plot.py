@@ -32,11 +32,11 @@ class ComparisonPlot:
 
     def draw(self) -> None:
         """
-        Dibuja el número de itemsets frecuentes y el tiempo de ejecución según el soporte mínimo.
-        Guarda la gráfica en la carpeta de gráficas.
+        Dibuja el número de itemsets frecuentes, el tiempo de ejecución y el número de reglas
+        según el soporte mínimo. Guarda la gráfica en la carpeta de gráficas.
         """
         support = self.comparison["soporte_minimo"]
-        fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+        fig, axes = plt.subplots(1, 3, figsize=(17, 4.5))
 
         axes[0].plot(support, self.comparison["itemsets_apriori"], marker="o", color=COLOR_DATOS)
         axes[0].set(title="Itemsets frecuentes", xlabel="min_support",
@@ -47,6 +47,13 @@ class ComparisonPlot:
         axes[1].set(title="Tiempo de ejecución (mediana)", xlabel="min_support",
                     ylabel="Segundos", xscale="log")
         axes[1].legend()
+
+        axes[2].plot(support, self.comparison["reglas"], marker="o", color=COLOR_DATOS, label="Todas")
+        axes[2].plot(support, self.comparison["reglas_lift_menor_igual_1"], marker="s", color=COLOR_NORMAL,
+                     label="Lift ≤ 1, sin asociación positiva")
+        axes[2].set(title="Reglas con la confianza mínima", xlabel="min_support",
+                    ylabel="Número de reglas", xscale="log")
+        axes[2].legend()
 
         fig.suptitle("Apriori vs FP-Growth: ambos encuentran los mismos itemsets",
                      color=COLOR_TEXTO, x=0.01, ha="left")
