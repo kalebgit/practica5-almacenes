@@ -7,9 +7,9 @@ Se ejecuta desde la raíz del proyecto con:
 import matplotlib.pyplot as plt
 import polars as pl
 
-from config.rutas import RUTA_GRAPHS
+from config.rutas import RUTA_GRAPHS, RUTA_PROYECTO
 from src.association.transaction_builder import TransactionBuilder
-from src.eda.distribuciones import COLOR_TEXTO
+from src.eda.distribuciones import COLOR_DATOS, COLOR_NORMAL, COLOR_TEXTO
 
 
 class ActivityThresholdAnalysis:
@@ -19,10 +19,17 @@ class ActivityThresholdAnalysis:
     QUANTILES = [0.10, 0.25, 0.50, 0.75, 0.90]
 
     # Umbrales candidatos en Wh por hora.
-    CANDIDATE_THRESHOLDS = [0, 5, 10, 20, 50, 100, 200, 500, 1000]
+    CANDIDATE_THRESHOLDS = [0, 5, 10, 20, 50, 100, 160, 200, 320, 500, 1000]
 
-    # Archivo de salida dentro de la carpeta de gráficas.
+    # Bordes de los intervalos del histograma en Wh por hora; cada uno duplica al anterior
+    # para que todos midan lo mismo en escala logarítmica y sus conteos sean comparables.
+    HISTOGRAM_EDGES = [5, 10, 20, 40, 80, 160, 320, 640, 1280, 2560, 5120]
+
+    # Gráfica del soporte según el umbral, dentro de la carpeta de gráficas.
     OUTPUT_FILE = "umbral_actividad.png"
+
+    # Gráfica del histograma de Wh por hora, dentro de la carpeta de gráficas.
+    HISTOGRAM_FILE = "umbral_histograma.png"
 
     def __init__(self) -> None:
         """
@@ -63,6 +70,38 @@ class ActivityThresholdAnalysis:
             rows.append(row)
         return pl.DataFrame(rows)
 
+    def histogram_table(self) -> pl.DataFrame:
+        """
+        Cuenta las horas de cada habitación en cada intervalo de Wh por hora.
+
+        :return: Una fila por intervalo y una columna de horas por habitación.
+        """
+        rows = []
+        for low, high in zip(self.HISTOGRAM_EDGES[:-1], self.HISTOGRAM_EDGES[1:]):
+            row = {"desde_wh": low, "hasta_wh": high}
+            for column, item in self.rooms.items():
+                row[item] = ((self.hours[column] >= low) & (self.hours[column] < high)).sum()
+            rows.append(row)
+        return pl.DataFrame(rows)
+
+    def draw_histogram(self) -> None:
+        """
+        Dibuja el histograma de Wh por hora de cada habitación con su umbral actual y guarda la gráfica.
+        """
+        fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+        for ax, (column, item) in zip(axes, self.rooms.items()):
+            ax.hist(self.hours[column], bins=self.HISTOGRAM_EDGES, color=COLOR_DATOS)
+            ax.axvline(TransactionBuilder.ACTIVITY_THRESHOLD_WH, color=COLOR_NORMAL,
+                       linestyle="--", label="Umbral actual")
+            ax.set(title=item, xlabel="Wh por hora", ylabel="Horas", xscale="log")
+            ax.legend()
+        fig.suptitle("Energía por hora de cada habitación, sin las horas con menos de 5 Wh",
+                     color=COLOR_TEXTO, x=0.01, ha="left")
+        fig.tight_layout()
+        path = RUTA_GRAPHS / self.HISTOGRAM_FILE
+        fig.savefig(path, dpi=150)
+        print(f"Gráfica guardada en {path.relative_to(RUTA_PROYECTO)}")
+
     def draw(self, supports: pl.DataFrame) -> None:
         """
         Dibuja el soporte de cada habitación según el umbral y guarda la gráfica.
@@ -70,7 +109,6 @@ class ActivityThresholdAnalysis:
         :param supports: Tabla de soportes, como la devuelve support_table.
         """
         fig, ax = plt.subplots(figsize=(8, 4.5))
-        # El eje logarítmico no admite el cero, así que se omite ese umbral.
         positive = supports.filter(pl.col("umbral_wh") > 0)
         for item in self.rooms.values():
             ax.plot(positive["umbral_wh"], positive[item], marker="o", label=item)
@@ -81,7 +119,7 @@ class ActivityThresholdAnalysis:
         fig.tight_layout()
         path = RUTA_GRAPHS / self.OUTPUT_FILE
         fig.savefig(path, dpi=150)
-        print(f"Gráfica guardada en {path}")
+        print(f"Gráfica guardada en {path.relative_to(RUTA_PROYECTO)}")
 
 
 if __name__ == "__main__":
@@ -93,3 +131,6 @@ if __name__ == "__main__":
     print("Soporte de cada habitación según el umbral")
     print(supports)
     analysis.draw(supports)
+    print("Horas de cada habitación por intervalo de Wh")
+    print(analysis.histogram_table())
+    analysis.draw_histogram()

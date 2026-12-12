@@ -6,7 +6,7 @@ Se ejecuta desde la raíz del proyecto con:
 """
 import polars as pl
 
-from config.rutas import RUTA_ARCHIVO_CRUDO, RUTA_INPUT_REGLAS
+from config.rutas import RUTA_ARCHIVO_CRUDO, RUTA_INPUT_REGLAS, RUTA_PROYECTO
 from src.cleaning.preprocessing import cargar_crudo, castear_tipos, normalizar_nombres
 
 
@@ -23,13 +23,9 @@ class TransactionBuilder:
         "sub_metering_3": "Climatizacion",
     }
 
-    # Wh que debe superar cada submedidor en la hora para marcar su habitación como activa.
-    # Equivale a un aparato de 100 W encendido toda la hora y deja fuera el consumo de fondo del refrigerador.
-    ACTIVITY_THRESHOLD_WH = {
-        "sub_metering_1": 100,
-        "sub_metering_2": 100,
-        "sub_metering_3": 100,
-    }
+    # Wh que debe superar un submedidor en la hora para marcar su habitación como activa.
+    # Es donde empieza el valle entre el consumo de fondo y el uso real en el histograma de cada habitación.
+    ACTIVITY_THRESHOLD_WH = 160
 
     # Franjas del día como hora de inicio incluida, hora de fin excluida y nombre.
     TIME_OF_DAY_RANGES = [
@@ -85,7 +81,6 @@ class TransactionBuilder:
             .agg(
                 pl.col(self.GLOBAL_COLUMNS).mean(),
                 pl.col(list(self.ROOM_ITEMS)).sum(),
-                # El conteo ignora los nulos, así que da los minutos con medición.
                 pl.col("global_active_power").count().alias("minutos_validos"),
             )
             .rename({"datetime": "hora"})
@@ -106,7 +101,7 @@ class TransactionBuilder:
             for hour in range(start, end)
         }
         active_rooms = [
-            pl.when(pl.col(column) > self.ACTIVITY_THRESHOLD_WH[column]).then(pl.lit(item))
+            pl.when(pl.col(column) > self.ACTIVITY_THRESHOLD_WH).then(pl.lit(item))
             for column, item in self.ROOM_ITEMS.items()
         ]
         transactions = (
@@ -127,7 +122,7 @@ class TransactionBuilder:
         """
         transactions = self.add_items(self.group_by_hour(self.load_minutes()))
         transactions.write_csv(RUTA_INPUT_REGLAS)
-        print(f"Se guardaron {transactions.height:,} transacciones en {RUTA_INPUT_REGLAS}")
+        print(f"Se guardaron {transactions.height:,} transacciones en {RUTA_INPUT_REGLAS.relative_to(RUTA_PROYECTO)}")
         for item in self.ROOM_ITEMS.values():
             support = transactions["habitaciones_activas"].str.contains(item).mean()
             print(f"{item} activa en {support:.2%} de las horas")
