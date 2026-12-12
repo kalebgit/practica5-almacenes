@@ -1,0 +1,52 @@
+"""
+Gráfica de itemsets frecuentes y tiempos de Apriori contra FP-Growth.
+
+Se ejecuta desde la raíz del proyecto con:
+    python -m src.association.comparison_plot
+"""
+import matplotlib.pyplot as plt
+import polars as pl
+
+from config.rutas import RUTA_COMPARACION_ALGORITMOS, RUTA_GRAPHS
+from src.eda.distribuciones import COLOR_DATOS, COLOR_NORMAL, COLOR_TEXTO
+
+
+class ComparisonPlot:
+    """Dibuja la tabla comparativa de Apriori y FP-Growth según el soporte mínimo."""
+
+    # Archivo de salida dentro de la carpeta de gráficas.
+    OUTPUT_FILE = "apriori_fpgrowth_comparacion.png"
+
+    def __init__(self) -> None:
+        if not RUTA_COMPARACION_ALGORITMOS.exists():
+            raise FileNotFoundError(
+                f"No se encontró {RUTA_COMPARACION_ALGORITMOS}. "
+                "Primero ejecuta: python -m src.association.algorithm_comparison"
+            )
+        self.comparison = pl.read_csv(RUTA_COMPARACION_ALGORITMOS)
+
+    def draw(self) -> None:
+        """Número de itemsets frecuentes y tiempo de ejecución en función del soporte mínimo."""
+        support = self.comparison["soporte_minimo"]
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+
+        axes[0].plot(support, self.comparison["itemsets_apriori"], marker="o", color=COLOR_DATOS)
+        axes[0].set(title="Itemsets frecuentes", xlabel="min_support",
+                    ylabel="Número de itemsets", xscale="log")
+
+        axes[1].plot(support, self.comparison["tiempo_apriori"], marker="o", color=COLOR_DATOS, label="Apriori")
+        axes[1].plot(support, self.comparison["tiempo_fpgrowth"], marker="s", color=COLOR_NORMAL, label="FP-Growth")
+        axes[1].set(title="Tiempo de ejecución (mediana)", xlabel="min_support",
+                    ylabel="Segundos", xscale="log")
+        axes[1].legend()
+
+        fig.suptitle("Apriori vs FP-Growth: ambos encuentran los mismos itemsets",
+                     color=COLOR_TEXTO, x=0.01, ha="left")
+        fig.tight_layout()
+        path = RUTA_GRAPHS / self.OUTPUT_FILE
+        fig.savefig(path, dpi=150)
+        print(f"Gráfica guardada en {path}")
+
+
+if __name__ == "__main__":
+    ComparisonPlot().draw()
