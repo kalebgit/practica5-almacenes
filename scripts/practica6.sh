@@ -2,7 +2,7 @@
 # Ejecuta en orden los scripts de la práctica 6.
 # Antes hay que activar el entorno virtual con: source .venv/bin/activate
 set -e
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 echo "== Análisis del umbral de actividad =="
 python -m src.association.activity_threshold

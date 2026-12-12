@@ -62,7 +62,7 @@ format:
 :::
 ::::
 
-[Fuente: UCI, Individual Household Electric Power Consumption; `./practica6.sh`]{.fuente}
+[Fuente: UCI, Individual Household Electric Power Consumption; `./scripts/practica6.sh`]{.fuente}
 
 ## Un umbral de 160 Wh separa el consumo de fondo del uso real {.smaller}
 
