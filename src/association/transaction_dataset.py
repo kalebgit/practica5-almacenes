@@ -47,6 +47,39 @@ class TransactionDataset:
         for rooms, day, time_of_day in self.table.select(self.ITEM_COLUMNS).iter_rows():
             rooms_list = rooms.split(",") if rooms else []
             transactions.append(rooms_list + [day, time_of_day])
+        return self.encode(transactions)
+
+    def extended_one_hot(self) -> pd.DataFrame:
+        """
+        Convierte las transacciones a una representación binaria con más ítems, solo para medir tiempos.
+        Cambia la franja del día por la hora exacta y agrega el mes, para no repetir información.
+
+        :return: Una fila por transacción y una columna booleana por ítem.
+        :raises ValueError: Si al archivo de transacciones le falta la columna hora.
+        """
+        if "hora" not in self.table.columns:
+            raise ValueError("Al archivo de transacciones le falta la columna hora.")
+        timestamp = pl.col("hora").str.to_datetime()
+        columns = self.table.select(
+            "habitaciones_activas",
+            "dia_semana",
+            timestamp.dt.hour().alias("hora_del_dia"),
+            timestamp.dt.month().alias("mes"),
+        )
+        transactions = []
+        for rooms, day, hour, month in columns.iter_rows():
+            rooms_list = rooms.split(",") if rooms else []
+            transactions.append(rooms_list + [day, f"Hora {hour:02d}", f"Mes {month:02d}"])
+        return self.encode(transactions)
+
+    @staticmethod
+    def encode(transactions: list[list[str]]) -> pd.DataFrame:
+        """
+        Pasa una lista de transacciones a matriz binaria.
+
+        :param transactions: Una lista de ítems por transacción.
+        :return: Una fila por transacción y una columna booleana por ítem.
+        """
         encoder = TransactionEncoder()
         matrix = encoder.fit(transactions).transform(transactions)
         return pd.DataFrame(matrix, columns=encoder.columns_)

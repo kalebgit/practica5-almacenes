@@ -35,7 +35,7 @@ class RuleInterpretation:
         Lee las transacciones y las reglas guardadas.
 
         :raises FileNotFoundError: Si falta el archivo de transacciones o el de reglas.
-        :raises ValueError: Si la tabla de reglas no marca cuáles tienen habitación.
+        :raises ValueError: Si la tabla de reglas no marca cuáles tienen habitación o son significativas.
         """
         for path, command in [(RUTA_INPUT_REGLAS, "transaction_builder"), (RUTA_REGLAS, "rule_miner")]:
             if not path.exists():
@@ -49,8 +49,9 @@ class RuleInterpretation:
             .with_columns(pl.col("hora").str.to_datetime())
         )
         self.rules = pl.read_csv(RUTA_REGLAS)
-        if "tiene_habitacion" not in self.rules.columns:
-            raise ValueError("A la tabla de reglas le falta la columna tiene_habitacion; vuelve a ejecutar rule_miner.")
+        missing = [column for column in ["tiene_habitacion", "significativa", "p_valor"] if column not in self.rules.columns]
+        if missing:
+            raise ValueError(f"A la tabla de reglas le faltan las columnas {', '.join(missing)}; vuelve a ejecutar rule_miner.")
         self.days = list(TransactionBuilder.WEEKDAY_NAMES.values())
         self.times = [name for _, _, name in TransactionBuilder.TIME_OF_DAY_RANGES]
         self.years = (self.transactions["hora"].max() - self.transactions["hora"].min()).days / 365.25
@@ -118,17 +119,22 @@ class RuleInterpretation:
 
     def top_rules(self) -> pl.DataFrame:
         """
-        Toma las reglas con habitación de mayor lift, sin repetir el mismo conjunto de ítems.
-        Compara la potencia en las horas de la regla con la de las horas del antecedente sin el consecuente.
+        Toma las reglas significativas con habitación de mayor lift, sin repetir el mismo conjunto de ítems.
+        Compara la potencia en las horas de la regla con la de las horas del antecedente sin el consecuente,
+        y separa qué parte del aumento es el consumo de las habitaciones del consecuente y qué parte es el resto
+        del hogar. Una habitación activa consume por definición más que el umbral, así que solo el resto
+        mide si el hogar consume más de lo que suman esas habitaciones.
 
-        :return: Una fila por regla con lift, confianza, horas al año y las dos potencias medias.
+        :return: Una fila por regla con lift, confianza, valor p, horas al año, las dos potencias medias
+            y el aumento separado en habitaciones del consecuente y resto del hogar.
         """
+        item_to_column = {item: column for column, item in TransactionBuilder.ROOM_ITEMS.items()}
         rows = []
         seen = set()
-        for antecedent, consequent, support, confidence, lift in (
+        for antecedent, consequent, support, confidence, lift, p_value in (
             self.rules
-            .filter(pl.col("tiene_habitacion"))
-            .select("antecedente", "consecuente", "soporte", "confianza", "lift")
+            .filter(pl.col("tiene_habitacion") & pl.col("significativa"))
+            .select("antecedente", "consecuente", "soporte", "confianza", "lift", "p_valor")
             .iter_rows()
         ):
             items = frozenset(antecedent.split(", ") + consequent.split(", "))
@@ -141,15 +147,26 @@ class RuleInterpretation:
             without_consequent = self.transactions.filter(
                 self.itemset_condition(antecedent) & ~self.itemset_condition(consequent)
             )
+            # Wh en una hora entre 1000 es la potencia media de la hora en kW.
+            consequent_rooms = [item_to_column[item] for item in consequent.split(", ") if item in item_to_column]
+            rooms_power = (pl.sum_horizontal(consequent_rooms) / 1000) if consequent_rooms else pl.lit(0.0)
+            increase = (with_consequent["global_active_power"].mean()
+                        - without_consequent["global_active_power"].mean())
+            rooms_increase = (with_consequent.select(rooms_power).to_series().mean()
+                              - without_consequent.select(rooms_power).to_series().mean())
             rows.append({
                 "regla": f"{antecedent} ⇒ {consequent}",
                 "soporte": support,
                 "confianza": confidence,
                 "lift": lift,
+                "p_valor": p_value,
                 "horas_por_anio": with_consequent.height / self.years,
                 "potencia_regla_kw": with_consequent["global_active_power"].mean(),
                 "potencia_sin_consecuente_kw": without_consequent["global_active_power"].mean(),
                 "veces_el_promedio": with_consequent["global_active_power"].mean() / self.overall_power,
+                "aumento_kw": increase,
+                "aumento_habitaciones_consecuente_kw": rooms_increase,
+                "aumento_resto_kw": increase - rooms_increase,
             })
             if len(rows) == self.TOP_RULES:
                 break

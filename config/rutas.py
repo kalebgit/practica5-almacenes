@@ -39,4 +39,6 @@ RUTA_INPUT_REGLAS = RUTA_DATA_PROCESSED / "input_reglas_asociacion.csv"
 RUTA_REGLAS = RUTA_DATA_PROCESSED / "reglas_asociacion.csv"
 # Apriori vs FP-Growth
 RUTA_COMPARACION_ALGORITMOS = RUTA_DATA_PROCESSED / "comparacion_apriori_fpgrowth.csv"
+# Apriori vs FP-Growth con más ítems, solo para medir tiempos
+RUTA_COMPARACION_AMPLIADA = RUTA_DATA_PROCESSED / "comparacion_items_ampliados.csv"
 
