@@ -37,30 +37,34 @@
 
   \raggedright\small
   Cada hora es una transacción, unas 34 mil en casi 4 años. Sus ítems son las habitaciones que
-  pasan de 160 Wh, el día y la franja; por ejemplo, \{Lavandería, Climatización, Sábado, Tarde\}.
-  El corte está donde empieza el valle: deja fuera el consumo de fondo, como el refrigerador.
+  pasan de 160 Wh, el día y la franja, por ejemplo \{Lavandería, Climatización, Sábado, Tarde\}.
+  El corte está donde empieza el valle de la lavandería y de la climatización, así que deja fuera
+  el consumo de fondo, como el del refrigerador.
 \end{frame}
 
-\begin{frame}{La cocina se usa de noche; la lavandería, el fin de semana}
+\begin{frame}{La cocina se usa de noche y la lavandería, a mediodía y por la tarde}
   \centering
   \includegraphics[width=0.95\textwidth]{habitaciones_dia_franja.png}
 
   \raggedright\small
-  La cocina está activa en una de cada cuatro horas de la noche; la lavandería, al mediodía y en la
-  tarde del fin de semana y del miércoles; la climatización, en más del 70~\% de las mañanas entre semana.
+  La cocina está activa en una de cada cuatro horas de la noche. La lavandería se usa más al mediodía
+  y en la tarde del fin de semana y del miércoles, y la climatización, en más del 70~\% de las mañanas
+  entre semana.
 \end{frame}
 
-\begin{frame}{Apriori y FP-Growth encuentran lo mismo; aquí Apriori es más rápido}
+\begin{frame}{Apriori y FP-Growth encuentran lo mismo, pero aquí Apriori es más rápido}
   \centering
   \includegraphics[width=0.95\textwidth]{apriori_fpgrowth_comparacion.png}
 
   \raggedright\small
-  Los dos dan los mismos itemsets con todos los soportes, pero Apriori tarda menos de 0.01 s y
-  FP-Growth unos 0.07 s: con solo 15 ítems, construir el árbol no compensa. Se usa soporte de 0.01;
-  más arriba se pierden la cocina y la lavandería.
+  Los dos dan los mismos itemsets. Como cada hora tiene un solo día y una sola franja, con 15 ítems solo
+  caben 383 itemsets, y Apriori es más rápido (0.002 s contra 0.03 s). Con 46 ítems (hora exacta y mes)
+  y soporte de 0.0005 o menos gana FP-Growth, porque al bajar el soporte Apriori tarda más de 10 veces
+  más y FP-Growth menos del doble. Se usa soporte de 0.01, ya que con uno más alto se pierden reglas
+  de la cocina y la lavandería, que son las habitaciones menos frecuentes.
 \end{frame}
 
-\begin{frame}{La confianza favorece lo frecuente; el lift mide la asociación}
+\begin{frame}{La confianza favorece lo frecuente, así que se ordena por lift}
   \begin{columns}[T]
     \begin{column}{0.52\textwidth}
       \includegraphics[width=\textwidth]{reglas_soporte_confianza.png}
@@ -69,7 +73,7 @@
       \small
       En la regla \{Climatización, Noche\} $\Rightarrow$ Cocina, la confianza de 0.33 dice que
       hay cocina en un tercio de esas horas. Como la cocina está en el 11~\% de todas las horas,
-      el lift es 2.9: casi el triple de lo esperado por azar.
+      el lift es 2.9, casi el triple de lo esperado por azar.
 
       \medskip
       Las reglas hacia la climatización llegan a confianza de 0.9 solo porque está en el 44~\% de
@@ -82,19 +86,19 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Cuando se cumple una regla, el hogar consume hasta 1 kW más}
+\begin{frame}{Cuando se cumple una regla, sube también el resto del hogar}
   \begin{columns}[T]
     \begin{column}{0.56\textwidth}
       \includegraphics[width=\textwidth]{reglas_principales.png}
     \end{column}
     \begin{column}{0.40\textwidth}
       \small
-      Para cada regla, la barra gris es la potencia en las horas con el antecedente pero sin el
-      consecuente, y la azul, en las horas con la regla completa.
+      Las seis reglas pasan la prueba $\chi^2$ con \mbox{\emph{p} < 0.001}, así que no se deben al azar.
 
       \medskip
       De noche con la climatización encendida, sumar la cocina lleva al hogar de 1.9 a 2.8 kW,
-      unas 230 horas al año.
+      unas 230 horas al año. De esos 0.9 kW, 0.56 son la propia cocina y
+      \alert{0.34 son el resto del hogar}, que no pasa por ningún submedidor.
 
       \medskip
       Con las tres habitaciones a la vez el hogar llega a \alert{3.3 kW, el triple de su promedio}
@@ -119,16 +123,17 @@
     Programar la climatización para que no arranque a la hora de la cena
       & Climatización, Noche $\Rightarrow$ Cocina, lift 2.9 & 230
       & Coinciden y el hogar pasa de 1.9 a 2.8 kW \\
-    Avisar cuando se encienden dos habitaciones a la vez
-      & Lavandería $\Rightarrow$ Cocina, lift 2.5 & 1\,000
-      & Horas con el doble o más del promedio \\
+    Avisar cuando coinciden la lavadora y la cocina
+      & Lavandería $\Rightarrow$ Cocina, lift 2.5 & 170
+      & Coinciden y el hogar pasa de 2.2 a 3.1 kW \\
     \bottomrule
   \end{tabular}
 
-  \bigskip
-  Las reglas indican qué ocurre junto en este hogar, no qué lo causa. El efecto supone que mover
-  un aparato quita su consumo de esas horas sin cambiar lo demás; el calentador de agua y el aire
-  acondicionado comparten medidor y no se pueden separar.
+  \medskip
+  Las reglas muestran qué ocurre junto en este hogar, pero no qué lo causa. Además, el efecto de cada
+  acción es una estimación, porque supone que al mover un aparato su consumo sale de esas horas y lo
+  demás sigue igual. Por último, el calentador de agua y el aire acondicionado comparten medidor, por
+  lo que no se puede saber cuál de los dos estaba encendido.
 \end{frame}
 
 \end{document}
