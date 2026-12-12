@@ -14,6 +14,12 @@ class TransactionDataset:
     ITEM_COLUMNS = ["habitaciones_activas", "dia_semana", "tiempo_dia"]
 
     def __init__(self) -> None:
+        """
+        Lee el archivo de transacciones y revisa sus columnas y valores.
+
+        :raises FileNotFoundError: Si no existe el archivo de transacciones.
+        :raises ValueError: Si faltan columnas o hay días desconocidos.
+        """
         if not RUTA_INPUT_REGLAS.exists():
             raise FileNotFoundError(
                 f"No se encontró {RUTA_INPUT_REGLAS}. "
@@ -28,7 +34,11 @@ class TransactionDataset:
             raise ValueError(f"La columna dia_semana tiene valores desconocidos: {unknown_days}.")
 
     def one_hot(self) -> pd.DataFrame:
-        """Una fila por transacción y una columna por ítem."""
+        """
+        Convierte las transacciones a su representación binaria.
+
+        :return: Una fila por transacción y una columna booleana por ítem.
+        """
         transactions = []
         for rooms, day, time_of_day in self.table.select(self.ITEM_COLUMNS).iter_rows():
             # Las horas sin habitaciones activas se leen como nulas.

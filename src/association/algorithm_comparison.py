@@ -24,10 +24,19 @@ class AlgorithmComparison:
     REPETITIONS = 5
 
     def __init__(self, binary: pd.DataFrame) -> None:
+        """
+        :param binary: Transacciones en representación binaria, una columna por ítem.
+        """
         self.binary = binary
 
     def run_algorithm(self, algorithm, min_support: float) -> tuple[pd.DataFrame, float]:
-        """Devuelve los itemsets frecuentes y la mediana del tiempo de ejecución."""
+        """
+        Ejecuta un algoritmo varias veces con el mismo soporte mínimo.
+
+        :param algorithm: La función apriori o fpgrowth de mlxtend.
+        :param min_support: Soporte mínimo que debe cumplir un itemset para ser frecuente.
+        :return: Los itemsets frecuentes y la mediana del tiempo en segundos.
+        """
         times = []
         for _ in range(self.REPETITIONS):
             start = time.perf_counter()
@@ -36,7 +45,11 @@ class AlgorithmComparison:
         return itemsets, sorted(times)[self.REPETITIONS // 2]
 
     def compare(self) -> pl.DataFrame:
-        """Ejecuta ambos algoritmos con cada soporte mínimo y arma la tabla comparativa."""
+        """
+        Ejecuta ambos algoritmos con cada soporte mínimo y arma la tabla comparativa.
+
+        :return: Una fila por soporte mínimo con el número de itemsets, si coinciden y los tiempos.
+        """
         rows = []
         for min_support in self.MIN_SUPPORTS:
             apriori_itemsets, apriori_time = self.run_algorithm(apriori, min_support)
@@ -46,7 +59,8 @@ class AlgorithmComparison:
                 "itemsets_apriori": len(apriori_itemsets),
                 "itemsets_fpgrowth": len(fpgrowth_itemsets),
                 "coinciden": set(apriori_itemsets["itemsets"]) == set(fpgrowth_itemsets["itemsets"]),
-                "max_len": int(apriori_itemsets["itemsets"].map(len).max()),
+                # Con un soporte muy alto puede no haber ningún itemset frecuente.
+                "max_len": int(apriori_itemsets["itemsets"].map(len).max()) if len(apriori_itemsets) else 0,
                 "tiempo_apriori": apriori_time,
                 "tiempo_fpgrowth": fpgrowth_time,
             })

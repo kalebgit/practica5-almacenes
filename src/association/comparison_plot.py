@@ -18,6 +18,11 @@ class ComparisonPlot:
     OUTPUT_FILE = "apriori_fpgrowth_comparacion.png"
 
     def __init__(self) -> None:
+        """
+        Lee la tabla comparativa que guarda algorithm_comparison.
+
+        :raises FileNotFoundError: Si no existe la tabla comparativa.
+        """
         if not RUTA_COMPARACION_ALGORITMOS.exists():
             raise FileNotFoundError(
                 f"No se encontró {RUTA_COMPARACION_ALGORITMOS}. "
@@ -26,7 +31,10 @@ class ComparisonPlot:
         self.comparison = pl.read_csv(RUTA_COMPARACION_ALGORITMOS)
 
     def draw(self) -> None:
-        """Número de itemsets frecuentes y tiempo de ejecución en función del soporte mínimo."""
+        """
+        Dibuja el número de itemsets frecuentes y el tiempo de ejecución según el soporte mínimo.
+        Guarda la gráfica en la carpeta de gráficas.
+        """
         support = self.comparison["soporte_minimo"]
         fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
 
