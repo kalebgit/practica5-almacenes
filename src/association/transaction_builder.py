@@ -24,10 +24,11 @@ class TransactionBuilder:
     }
 
     # Wh que debe superar cada submedidor en la hora para marcar su habitación como activa.
+    # Equivale a un aparato de 100 W encendido toda la hora y deja fuera el consumo de fondo del refrigerador.
     ACTIVITY_THRESHOLD_WH = {
-        "sub_metering_1": 0,
-        "sub_metering_2": 0,
-        "sub_metering_3": 0,
+        "sub_metering_1": 100,
+        "sub_metering_2": 100,
+        "sub_metering_3": 100,
     }
 
     # Franjas del día como hora de inicio incluida, hora de fin excluida y nombre.
@@ -54,7 +55,13 @@ class TransactionBuilder:
     MIN_VALID_MINUTES = 60
 
     def load_minutes(self) -> pl.DataFrame:
-        """Lee el archivo original y construye la marca de tiempo."""
+        """
+        Lee el archivo original y construye la marca de tiempo.
+
+        :return: Una fila por minuto con la columna datetime y las variables numéricas.
+        :raises FileNotFoundError: Si no existe el archivo original.
+        :raises ValueError: Si al archivo le faltan columnas necesarias.
+        """
         if not RUTA_ARCHIVO_CRUDO.exists():
             raise FileNotFoundError(f"No se encontró el archivo original en {RUTA_ARCHIVO_CRUDO}.")
         minutes = castear_tipos(normalizar_nombres(cargar_crudo()))
@@ -64,7 +71,13 @@ class TransactionBuilder:
         return minutes
 
     def group_by_hour(self, minutes: pl.DataFrame) -> pl.DataFrame:
-        """Promedia las variables globales y suma la energía de cada submedidor por hora."""
+        """
+        Promedia las variables globales y suma la energía de cada submedidor por hora.
+        Descarta las horas con menos minutos medidos que el mínimo.
+
+        :param minutes: Una fila por minuto, como la devuelve load_minutes.
+        :return: Una fila por hora completa con la columna minutos_validos.
+        """
         hours = (
             minutes
             .sort("datetime")
@@ -81,7 +94,12 @@ class TransactionBuilder:
         return hours
 
     def add_items(self, hours: pl.DataFrame) -> pl.DataFrame:
-        """Agrega las habitaciones activas, el día de la semana y el tiempo del día."""
+        """
+        Agrega las habitaciones activas, el día de la semana y el tiempo del día.
+
+        :param hours: Una fila por hora, como la devuelve group_by_hour.
+        :return: Las mismas horas con las columnas habitaciones_activas, dia_semana y tiempo_dia.
+        """
         hour_to_time_of_day = {
             hour: name
             for start, end, name in self.TIME_OF_DAY_RANGES
@@ -102,7 +120,11 @@ class TransactionBuilder:
         return transactions
 
     def build(self) -> pl.DataFrame:
-        """Carga, agrupa por hora, agrega los ítems y guarda las transacciones."""
+        """
+        Carga, agrupa por hora, agrega los ítems y guarda las transacciones.
+
+        :return: Las transacciones que se guardaron en el archivo de entrada de las reglas.
+        """
         transactions = self.add_items(self.group_by_hour(self.load_minutes()))
         transactions.write_csv(RUTA_INPUT_REGLAS)
         print(f"Se guardaron {transactions.height:,} transacciones en {RUTA_INPUT_REGLAS}")
