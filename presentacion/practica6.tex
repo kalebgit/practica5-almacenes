@@ -1,0 +1,134 @@
+% Presentación de la práctica 6: reglas de asociación sobre el consumo eléctrico de un hogar.
+% Se compila desde la carpeta presentacion con: latexmk -lualatex practica6.tex
+\documentclass[aspectratio=169, 10pt]{beamer}
+
+\usepackage[spanish]{babel}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\usetheme[progressbar=frametitle, numbering=fraction]{metropolis}
+
+% Un solo color de acento, el mismo azul de las gráficas; el resto en grises.
+\definecolor{acento}{HTML}{2A78D6}
+\definecolor{texto}{HTML}{3A3A38}
+\definecolor{tenue}{HTML}{8F8F8A}
+\setbeamercolor{normal text}{fg=texto, bg=white}
+\setbeamercolor{frametitle}{fg=white, bg=texto}
+\setbeamercolor{progress bar}{fg=acento, bg=tenue!30}
+\setbeamercolor{title separator}{fg=acento}
+\setbeamercolor{alerted text}{fg=acento}
+\setbeamercolor{footline}{fg=tenue}
+
+\graphicspath{{../graphs/}}
+
+\title{Qué habitaciones de un hogar se usan juntas}
+\subtitle{Reglas de asociación sobre el consumo eléctrico por hora}
+\author{Práctica 6 · Almacenes y Minería de Datos}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{frame}{Una hora es una canasta, y una habitación entra si pasa de 160 Wh}
+  \centering
+  \includegraphics[width=0.92\textwidth]{umbral_histograma.png}
+
+  \raggedright\small
+  Cada hora es una transacción, unas 34 mil en casi 4 años. Sus ítems son las habitaciones que
+  pasan de 160 Wh, el día y la franja; por ejemplo, \{Lavandería, Climatización, Sábado, Tarde\}.
+  El corte está donde empieza el valle: deja fuera el consumo de fondo, como el refrigerador.
+\end{frame}
+
+\begin{frame}{La cocina se usa de noche; la lavandería, el fin de semana}
+  \centering
+  \includegraphics[width=0.95\textwidth]{habitaciones_dia_franja.png}
+
+  \raggedright\small
+  La cocina está activa en una de cada cuatro horas de la noche; la lavandería, al mediodía y en la
+  tarde del fin de semana y del miércoles; la climatización, en más del 70~\% de las mañanas entre semana.
+\end{frame}
+
+\begin{frame}{Apriori y FP-Growth encuentran lo mismo; aquí Apriori es más rápido}
+  \centering
+  \includegraphics[width=0.95\textwidth]{apriori_fpgrowth_comparacion.png}
+
+  \raggedright\small
+  Los dos dan los mismos itemsets con todos los soportes, pero Apriori tarda menos de 0.01 s y
+  FP-Growth unos 0.07 s: con solo 15 ítems, construir el árbol no compensa. Se usa soporte de 0.01;
+  más arriba se pierden la cocina y la lavandería.
+\end{frame}
+
+\begin{frame}{La confianza favorece lo frecuente; el lift mide la asociación}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \includegraphics[width=\textwidth]{reglas_soporte_confianza.png}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \small
+      En la regla \{Climatización, Noche\} $\Rightarrow$ Cocina, la confianza de 0.33 dice que
+      hay cocina en un tercio de esas horas. Como la cocina está en el 11~\% de todas las horas,
+      el lift es 2.9: casi el triple de lo esperado por azar.
+
+      \medskip
+      Las reglas hacia la climatización llegan a confianza de 0.9 solo porque está en el 44~\% de
+      las horas, y su lift ronda 2.
+
+      \medskip
+      Por eso se pide confianza de al menos 0.2 y se ordena por lift mayor que 1.
+      Quedan 88 reglas, y 74 incluyen una habitación.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Cuando se cumple una regla, el hogar consume hasta 1 kW más}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \includegraphics[width=\textwidth]{reglas_principales.png}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \small
+      Para cada regla, la barra gris es la potencia en las horas con el antecedente pero sin el
+      consecuente, y la azul, en las horas con la regla completa.
+
+      \medskip
+      De noche con la climatización encendida, sumar la cocina lleva al hogar de 1.9 a 2.8 kW,
+      unas 230 horas al año.
+
+      \medskip
+      Con las tres habitaciones a la vez el hogar llega a \alert{3.3 kW, el triple de su promedio}
+      de 1.1 kW, unas 140 horas al año.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Mover la lavadora fuera de esas horas bajaría el pico de 3.3 a 2.4 kW}
+  \small
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.28\textwidth}
+                  >{\raggedright\arraybackslash}p{0.26\textwidth}
+                  c
+                  >{\raggedright\arraybackslash}p{0.23\textwidth}}
+    \toprule
+    Acción & Regla que la sustenta & Horas al año & Efecto en esas horas \\
+    \midrule
+    Desplazar la lavadora fuera de las horas con cocina y climatización
+      & Climatización, Lavandería $\Rightarrow$ Cocina, lift 2.9 & 140
+      & De 3.3 a 2.4 kW \\
+    Programar la climatización para que no arranque a la hora de la cena
+      & Climatización, Noche $\Rightarrow$ Cocina, lift 2.9 & 230
+      & Coinciden y el hogar pasa de 1.9 a 2.8 kW \\
+    Avisar cuando se encienden dos habitaciones a la vez
+      & Lavandería $\Rightarrow$ Cocina, lift 2.5 & 1\,000
+      & Horas con el doble o más del promedio \\
+    \bottomrule
+  \end{tabular}
+
+  \bigskip
+  Las reglas indican qué ocurre junto en este hogar, no qué lo causa. El efecto supone que mover
+  un aparato quita su consumo de esas horas sin cambiar lo demás; el calentador de agua y el aire
+  acondicionado comparten medidor y no se pueden separar.
+\end{frame}
+
+\end{document}
