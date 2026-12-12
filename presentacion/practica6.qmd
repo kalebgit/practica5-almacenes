@@ -1,0 +1,99 @@
+---
+title: "Qué habitaciones de un hogar se usan juntas"
+subtitle: "Reglas de asociación sobre el consumo eléctrico por hora"
+author: "Práctica 6 · Almacenes y Minería de Datos"
+lang: es
+format:
+  revealjs:
+    theme: white
+    css: style.css
+    slide-number: true
+    progress: true
+    transition: slide
+    incremental: false
+    footer: "Práctica 6 · Almacenes y Minería de Datos"
+    width: 1280
+    height: 720
+    margin: 0.04
+    center: false
+    embed-resources: true
+---
+
+## Una hora es una canasta, y una habitación entra si pasa de 160 Wh {.smaller}
+
+![](../graphs/umbral_histograma.png){width="92%" fig-align="center"}
+
+Cada hora es una transacción, unas 34 mil en casi 4 años. Sus ítems son las habitaciones que
+pasan de 160 Wh, el día y la franja, por ejemplo {Lavandería, Climatización, Sábado, Tarde}.
+El corte está donde empieza el valle de la lavandería y de la climatización, así que deja fuera
+el consumo de fondo, como el del refrigerador.
+
+## La cocina se usa de noche y la lavandería, a mediodía y por la tarde {.smaller}
+
+![](../graphs/habitaciones_dia_franja.png){width="95%" fig-align="center"}
+
+La cocina está activa en una de cada cuatro horas de la noche. La lavandería se usa más al mediodía
+y en la tarde del fin de semana y del miércoles, y la climatización, en más del 70 % de las mañanas
+entre semana.
+
+## Apriori y FP-Growth encuentran lo mismo, pero aquí Apriori es más rápido {.smaller}
+
+![](../graphs/apriori_fpgrowth_comparacion.png){width="95%" fig-align="center"}
+
+Los dos dan los mismos itemsets. Como cada hora tiene un solo día y una sola franja, con 15 ítems solo
+caben 383 itemsets, y Apriori es más rápido (0.002 s contra 0.03 s). Con 46 ítems (hora exacta y mes)
+y soporte de 0.0005 o menos gana FP-Growth, porque al bajar el soporte Apriori tarda más de 10 veces
+más y FP-Growth menos del doble. Se usa soporte de 0.01, ya que con uno más alto se pierden reglas
+de la cocina y la lavandería, que son las habitaciones menos frecuentes.
+
+## La confianza favorece lo frecuente, así que se ordena por lift {.smaller}
+
+:::: {.columns}
+::: {.column width="54%"}
+![](../graphs/reglas_soporte_confianza.png){width="100%"}
+:::
+
+::: {.column width="44%"}
+En la regla {Climatización, Noche} ⇒ Cocina, la confianza de 0.33 dice que hay cocina en un tercio
+de esas horas. Como la cocina está en el 11 % de todas las horas, el lift es 2.9, casi el triple de
+lo esperado por azar.
+
+Las reglas hacia la climatización llegan a confianza de 0.9 solo porque está en el 44 % de las
+horas, y su lift ronda 2.
+
+Por eso se pide confianza de al menos 0.2 y se ordena por lift mayor que 1. Quedan 88 reglas, y 74
+incluyen una habitación.
+:::
+::::
+
+## Cuando se cumple una regla, sube también el resto del hogar {.smaller}
+
+:::: {.columns}
+::: {.column width="56%"}
+![](../graphs/reglas_principales.png){width="100%"}
+:::
+
+::: {.column width="42%"}
+Las seis reglas pasan la prueba χ² con *p* < 0.001, así que no se deben al azar.
+
+De noche con la climatización encendida, sumar la cocina lleva al hogar de 1.9 a 2.8 kW, unas 230
+horas al año. De esos 0.9 kW, 0.56 son la propia cocina y **0.34 son el resto del hogar**, que no
+pasa por ningún submedidor.
+
+Con las tres habitaciones a la vez el hogar llega a **3.3 kW, el triple de su promedio** de 1.1 kW,
+unas 140 horas al año.
+:::
+::::
+
+## Las reglas dicen qué aparato mover y a qué hora para bajar los picos {.smaller}
+
+| Acción | Regla que la sustenta | Horas al año | Efecto en esas horas |
+|---|---|:-:|---|
+| Desplazar la lavadora fuera de las horas con cocina y climatización | Climatización, Lavandería ⇒ Cocina, lift 2.9 | 140 | De 3.3 a 2.4 kW |
+| Programar la climatización para que no arranque a la hora de la cena | Climatización, Noche ⇒ Cocina, lift 2.9 | 230 | Coinciden y el hogar pasa de 1.9 a 2.8 kW |
+| Avisar cuando coinciden la lavadora y la cocina | Lavandería ⇒ Cocina, lift 2.5 | 170 | Coinciden y el hogar pasa de 2.2 a 3.1 kW |
+
+Las reglas muestran qué ocurre junto en este hogar, pero no qué lo causa. Además, el efecto de cada
+acción es una estimación, porque supone que al mover un aparato su consumo sale de esas horas y lo
+demás sigue igual. Por último, el calentador de agua y el aire acondicionado comparten medidor, por
+lo que no se puede saber cuál de los dos estaba encendido.
