@@ -92,16 +92,19 @@ class RuleMiner:
 
     def strong_rules(self, rules: pl.DataFrame) -> pl.DataFrame:
         """
-        Conserva las reglas con al menos una habitación, confianza mínima y lift mayor que 1.
-        Las ordena por lift y luego por confianza.
+        Conserva las reglas con confianza mínima y lift mayor que 1, ordenadas por lift y luego por confianza.
+        Marca cuáles incluyen al menos una habitación.
 
         :param rules: Todas las reglas, como las devuelve all_rules.
-        :return: Las reglas que pasan los tres filtros.
+        :return: Las reglas que pasan ambos filtros, con la columna tiene_habitacion.
         """
         rooms = "|".join(TransactionBuilder.ROOM_ITEMS.values())
         strong = (
             rules
-            .filter(pl.col("antecedente").str.contains(rooms) | pl.col("consecuente").str.contains(rooms))
+            .with_columns(
+                (pl.col("antecedente").str.contains(rooms) | pl.col("consecuente").str.contains(rooms))
+                .alias("tiene_habitacion")
+            )
             .filter(pl.col("confianza") >= self.MIN_CONFIDENCE)
             .filter(pl.col("lift") > self.MIN_LIFT)
             .sort(["lift", "confianza"], descending=True)

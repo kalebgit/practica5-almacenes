@@ -17,3 +17,6 @@ python -m src.association.comparison_plot
 echo "== Paso 5: reglas y lift =="
 python -m src.association.rule_miner
 python -m src.association.rule_plot
+
+echo "== Paso 6: interpretación =="
+python -m src.association.rule_interpretation

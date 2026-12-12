@@ -19,8 +19,8 @@ class TransactionBuilder:
     # Ítem de cada submedidor cuando su habitación está activa.
     ROOM_ITEMS = {
         "sub_metering_1": "Cocina",
-        "sub_metering_2": "Lavanderia",
-        "sub_metering_3": "Climatizacion",
+        "sub_metering_2": "Lavandería",
+        "sub_metering_3": "Climatización",
     }
 
     # Wh que debe superar un submedidor en la hora para marcar su habitación como activa.
@@ -31,7 +31,7 @@ class TransactionBuilder:
     TIME_OF_DAY_RANGES = [
         (0, 6, "Madrugada"),
         (6, 12, "Mañana"),
-        (12, 15, "Mediodia"),
+        (12, 15, "Mediodía"),
         (15, 20, "Tarde"),
         (20, 24, "Noche"),
     ]
@@ -40,10 +40,10 @@ class TransactionBuilder:
     WEEKDAY_NAMES = {
         1: "Lunes",
         2: "Martes",
-        3: "Miercoles",
+        3: "Miércoles",
         4: "Jueves",
         5: "Viernes",
-        6: "Sabado",
+        6: "Sábado",
         7: "Domingo",
     }
 

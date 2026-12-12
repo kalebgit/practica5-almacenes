@@ -88,7 +88,7 @@ class ActivityThresholdAnalysis:
         """
         Dibuja el histograma de Wh por hora de cada habitación con su umbral actual y guarda la gráfica.
         """
-        fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+        fig, axes = plt.subplots(1, 3, figsize=(12, 3.6))
         for ax, (column, item) in zip(axes, self.rooms.items()):
             ax.hist(self.hours[column], bins=self.HISTOGRAM_EDGES, color=COLOR_DATOS)
             ax.axvline(TransactionBuilder.ACTIVITY_THRESHOLD_WH, color=COLOR_NORMAL,
